@@ -129,3 +129,15 @@ Risk algorithm: normalize each metric by its warning threshold (voltage uses abs
 - **Chart.js blocked:** local canvas rendering automatically remains available.
 
 See `INTERVIEW.md` for technical questions and a truthful resume entry.
+## 9. Live Demo
+
+[Open PlantPulse Live Dashboard](https://plantpulse-industrial-maintenance-production.up.railway.app)
+
+- Cloud Platform: Railway
+- Backend: Java Spring Boot
+- Risk Engine: Python
+- Database: MySQL
+- Deployment: Docker
+- Public Access: Read-only
+
+Note: Uses simulated sensor data. Availability depends on hosting credits.
