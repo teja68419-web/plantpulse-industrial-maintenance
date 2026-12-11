@@ -1,6 +1,7 @@
 """Local, dependency-free predictive maintenance scoring service."""
 import json
 import math
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -61,7 +62,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    server = ThreadingHTTPServer(('127.0.0.1', 8001), Handler)
+    server = ThreadingHTTPServer((os.getenv('RISK_HOST', '127.0.0.1'), int(os.getenv('PORT', '8001'))), Handler)
     print('Predictive maintenance service: http://127.0.0.1:8001', flush=True)
     try:
         server.serve_forever()
