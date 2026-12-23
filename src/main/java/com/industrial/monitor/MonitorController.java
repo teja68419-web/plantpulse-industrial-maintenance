@@ -1,72 +1,19 @@
 package com.industrial.monitor;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
 
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-import org.springframework.web.filter.OncePerRequestFilter;
-
-import java.io.IOException;
-
-@Component
-public class DemoSecurityFilter extends OncePerRequestFilter {
-
-    @Value("${DEMO_READ_ONLY:false}")
-    private boolean readOnly;
-
-    @Value("${DEMO_ALLOW_FAULTS:false}")
-    private boolean allowFaults;
-
-    private long lastFaultAt = 0;
-
-    private synchronized boolean permitFault() {
-        long now = System.currentTimeMillis();
-
-        if (now - lastFaultAt < 30000L) {
-            return false;
-        }
-
-        lastFaultAt = now;
-        return true;
-    }
-
-    @Override
-    protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain filterChain)
-            throws ServletException, IOException {
-
-        String method = request.getMethod();
-        String path = request.getRequestURI();
-
-        if (readOnly
-                && !method.equals("GET")
-                && !method.equals("HEAD")
-                && !method.equals("OPTIONS")) {
-
-            boolean faultRequest =
-                    method.equals("POST")
-                    && path.matches(
-                        "/api/equipment/[A-Z0-9-]{1,32}/fault");
-
-            if (allowFaults && faultRequest) {
-                if (!permitFault()) {
-                    response.setHeader("Retry-After", "30");
-                    response.sendError(429, "Wait 30 seconds");
-                    return;
-                }
-
-                filterChain.doFilter(request, response);
-                return;
-            }
-
-            response.sendError(403, "Read-only demo");
-            return;
-        }
-
-        filterChain.doFilter(request, response);
-    }
+@RestController
+@RequestMapping("/api")
+public class MonitorController {
+    private final MonitorService service;
+    private final RiskService risk;
+    public MonitorController(MonitorService service,RiskService risk){this.service=service;this.risk=risk;}
+    @GetMapping("/equipment/{code}/risk") public RiskModel.Result risk(@PathVariable String code){return risk.assess(code);}
+    @PostMapping("/equipment/{code}/readings") public Reading ingest(@PathVariable String code,@RequestBody MonitorService.SensorInput input){return service.ingest(code,input);}
+    @GetMapping("/dashboard") public MonitorService.Dashboard dashboard(){return service.dashboard();}
+    @GetMapping("/equipment/{code}/history") public List<Reading> history(@PathVariable String code,@RequestParam(defaultValue="60") int limit){return service.history(code,limit);}
+    @GetMapping("/alerts") public List<Alert> alerts(@RequestParam(defaultValue="100") int limit){return service.alertHistory(limit);}
+    @PostMapping("/alerts/{id}/acknowledge") public Alert acknowledge(@PathVariable long id){return service.acknowledge(id);}
+    @PostMapping("/simulation") public MonitorService.Simulation simulation(@RequestParam boolean running){return service.setRunning(running);}
+    @PostMapping("/equipment/{code}/fault") public Reading fault(@PathVariable String code,@RequestParam Thresholds.Metric metric){return service.inject(code,metric);}
 }
