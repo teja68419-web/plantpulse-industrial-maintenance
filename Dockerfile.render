@@ -1,0 +1,20 @@
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /app
+
+COPY pom.xml .
+COPY src ./src
+RUN mvn clean package -DskipTests
+
+FROM eclipse-temurin:21-jre-jammy
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /app/target/equipment-monitor-2.0.0.jar app.jar
+COPY python/risk_service.py risk_service.py
+
+ENV RISK_URL=http://127.0.0.1:8001/predict
+
+EXPOSE 10000
+
+ENTRYPOINT ["sh", "-c", "RISK_HOST=127.0.0.1 PORT=8001 python3 risk_service.py & exec java -Xms64m -Xmx256m -XX:ActiveProcessorCount=2 -Dserver.address=0.0.0.0 -Dserver.port=${PORT:-10000} -jar app.jar"]
